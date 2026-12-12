@@ -2,10 +2,12 @@
 
 package ru.mesh.expressive.ui.platform
 
+import kotlinx.cinterop.useContents
+import platform.CoreGraphics.CGRectMake
 import platform.Foundation.NSData
-import platform.Foundation.NSUUID
 import platform.Foundation.NSTemporaryDirectory
 import platform.Foundation.NSURL
+import platform.Foundation.NSUUID
 import platform.Foundation.dataWithContentsOfURL
 import platform.Foundation.writeToFile
 import platform.PhotosUI.PHPickerConfiguration
@@ -23,9 +25,12 @@ import platform.UIKit.UIImagePickerController
 import platform.UIKit.UIImagePickerControllerDelegateProtocol
 import platform.UIKit.UIImagePickerControllerOriginalImage
 import platform.UIKit.UIImagePickerControllerSourceType
+import platform.UIKit.UIDevice
+import platform.UIKit.UIModalPresentationPopover
 import platform.UIKit.UINavigationControllerDelegateProtocol
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
+import platform.UIKit.popoverPresentationController
 import platform.darwin.NSObject
 import platform.darwin.dispatch_async
 import platform.darwin.dispatch_get_main_queue
@@ -43,9 +48,22 @@ private fun currentPresenter(): UIViewController? {
     return controller
 }
 
-private fun presentPicker(controller: UIViewController, delegate: Any): Boolean {
+private fun presentPicker(
+    controller: UIViewController,
+    delegate: Any,
+    anchorPopover: Boolean = false
+): Boolean {
     val presenter = currentPresenter() ?: return false
     retainedPickerDelegates.add(delegate)
+    if (anchorPopover) {
+        controller.popoverPresentationController?.let { popover ->
+            popover.sourceView = presenter.view
+            val bounds = presenter.view.bounds
+            bounds.useContents {
+                popover.sourceRect = CGRectMake(size.width / 2.0, size.height / 2.0, 1.0, 1.0)
+            }
+        }
+    }
     presenter.presentViewController(controller, animated = true, completion = null)
     return true
 }
@@ -96,6 +114,12 @@ internal fun iosMimeTypeForExtension(extension: String): String = when (extensio
 }
 
 internal fun launchIosPhotoPicker(onPicked: (String?) -> Unit) {
+    val majorVersion = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
+    if (majorVersion < 14) {
+        launchLegacyPhotoPicker(onPicked)
+        return
+    }
+
     val configuration = PHPickerConfiguration().apply {
         selectionLimit = 1
         filter = PHPickerFilter.imagesFilter()
@@ -104,6 +128,22 @@ internal fun launchIosPhotoPicker(onPicked: (String?) -> Unit) {
     val delegate = PhotoPickerDelegate(onPicked)
     picker.delegate = delegate
     if (!presentPicker(picker, delegate)) onPicked(null)
+}
+
+private fun launchLegacyPhotoPicker(onPicked: (String?) -> Unit) {
+    val sourceType = UIImagePickerControllerSourceType.UIImagePickerControllerSourceTypePhotoLibrary
+    if (!UIImagePickerController.isSourceTypeAvailable(sourceType)) {
+        onPicked(null)
+        return
+    }
+    val picker = UIImagePickerController()
+    picker.sourceType = sourceType
+    picker.mediaTypes = listOf("public.image")
+    picker.allowsEditing = false
+    picker.modalPresentationStyle = UIModalPresentationPopover
+    val delegate = LegacyPhotoPickerDelegate(onPicked)
+    picker.delegate = delegate
+    if (!presentPicker(picker, delegate, anchorPopover = true)) onPicked(null)
 }
 
 internal fun launchIosDocumentPicker(onPicked: (PickedFile?) -> Unit) {
@@ -153,6 +193,26 @@ private class PhotoPickerDelegate(
                 dismissPicker(picker, this) { onPicked(path) }
             }
         }
+    }
+}
+
+private class LegacyPhotoPickerDelegate(
+    private val onPicked: (String?) -> Unit
+) : NSObject(),
+    UIImagePickerControllerDelegateProtocol,
+    UINavigationControllerDelegateProtocol {
+    override fun imagePickerController(
+        picker: UIImagePickerController,
+        didFinishPickingMediaWithInfo: Map<Any?, *>
+    ) {
+        val image = didFinishPickingMediaWithInfo[UIImagePickerControllerOriginalImage] as? UIImage
+        val path = image?.let { UIImageJPEGRepresentation(it, 0.92) }
+            ?.let { writeTemporaryData(it, "PICKED_IMG", "jpg") }
+        dismissPicker(picker, this) { onPicked(path) }
+    }
+
+    override fun imagePickerControllerDidCancel(picker: UIImagePickerController) {
+        dismissPicker(picker, this) { onPicked(null) }
     }
 }
 

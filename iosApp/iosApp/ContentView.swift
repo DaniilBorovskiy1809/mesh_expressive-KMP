@@ -2,18 +2,19 @@ import SwiftUI
 import UIKit
 import ComposeApp
 
+@available(iOS 13.0, *)
 struct ComposeView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> UIViewController {
-        MainViewControllerKt.setOAuthPresenter(presenter: OAuthPresenter.shared)
         return MainViewControllerKt.MainViewController()
     }
 
     func updateUIViewController(_ uiViewController: UIViewController, context: Context) {}
 }
 
+@available(iOS 13.0, *)
 struct ContentView: View {
     var body: some View {
         ComposeView()
-            .ignoresSafeArea(.all)
+            .edgesIgnoringSafeArea(.all)
     }
 }

@@ -2,7 +2,7 @@ name: MeshExpressive
 options:
   bundleIdPrefix: ru.mesh.expressive
   deploymentTarget:
-    iOS: "15.0"
+    iOS: "12.0"
 
 targets:
   MeshExpressive:
@@ -29,5 +29,7 @@ targets:
           - "$(inherited)"
           - "-lc++"
     dependencies:
+      - sdk: SwiftUI.framework
+        weak: true
       - framework: ../composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework
         embed: false

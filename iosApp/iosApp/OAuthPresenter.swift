@@ -12,7 +12,7 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
     static let shared = OAuthPresenter()
 
     private var session: ASWebAuthenticationSession?
-    private var presentationContext: PresentationContext?
+    private var presentationContext: AnyObject?
     private var attemptId: String?
     private var pendingRequest: OAuthSessionRequest?
     private var isCancellingSession = false
@@ -42,7 +42,6 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
         }
     }
 
-    @MainActor
     private func startSession(_ request: OAuthSessionRequest) {
         guard let components = URLComponents(string: request.url),
               components.scheme == "https",
@@ -57,21 +56,12 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
             return
         }
 
-        let activeWindows = UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }
-            .flatMap { $0.windows }
-        let window = activeWindows.first {
-            $0.isKeyWindow && !$0.isHidden && $0.alpha > 0 && $0.windowLevel == .normal && $0.rootViewController != nil
-        } ?? activeWindows.first {
-            !$0.isHidden && $0.alpha > 0 && $0.windowLevel == .normal && $0.rootViewController != nil
-        }
+        let window = activeWindow()
         guard let window else {
             request.completion.complete(redirectUrl: nil, errorMessage: "Не удалось найти активное окно приложения")
             return
         }
 
-        let context = PresentationContext(window: window)
         let session = ASWebAuthenticationSession(url: loginURL, callbackURLScheme: callbackScheme) { [weak self] callback, error in
             let errorCode = (error as? ASWebAuthenticationSessionError)?.code
             DispatchQueue.main.async {
@@ -88,8 +78,11 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
             }
         }
 
-        session.presentationContextProvider = context
-        self.presentationContext = context
+        if #available(iOS 13.0, *) {
+            let context = PresentationContext(window: window)
+            session.presentationContextProvider = context
+            self.presentationContext = context
+        }
         self.session = session
         self.attemptId = request.attemptId
         guard session.start() else {
@@ -100,29 +93,47 @@ final class OAuthPresenter: NSObject, IOSOAuthPresenter {
         }
     }
 
-    @MainActor
     private func cancelCurrentSession() {
         guard !isCancellingSession, let session else { return }
         isCancellingSession = true
         session.cancel()
     }
 
-    @MainActor
     private func startPendingRequestIfNeeded() {
         guard session == nil, let request = pendingRequest else { return }
         pendingRequest = nil
         startSession(request)
     }
 
-    @MainActor
     private func clearSession() {
         attemptId = nil
         session = nil
         presentationContext = nil
         isCancellingSession = false
     }
+
+    private func activeWindow() -> UIWindow? {
+        if #available(iOS 13.0, *) {
+            let activeWindows = UIApplication.shared.connectedScenes
+                .compactMap { $0 as? UIWindowScene }
+                .filter { $0.activationState == .foregroundActive }
+                .flatMap { $0.windows }
+            if let window = activeWindows.first(where: {
+                $0.isKeyWindow && !$0.isHidden && $0.alpha > 0 &&
+                    $0.windowLevel == .normal && $0.rootViewController != nil
+            }) ?? activeWindows.first(where: {
+                !$0.isHidden && $0.alpha > 0 && $0.windowLevel == .normal &&
+                    $0.rootViewController != nil
+            }) {
+                return window
+            }
+        }
+        return UIApplication.shared.keyWindow
+            ?? UIApplication.shared.windows.first(where: { $0.isKeyWindow })
+    }
 }
 
+@available(iOS 13.0, *)
 private final class PresentationContext: NSObject, ASWebAuthenticationPresentationContextProviding {
     private let window: UIWindow
 

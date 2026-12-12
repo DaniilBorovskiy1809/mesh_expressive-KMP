@@ -14,7 +14,6 @@ import platform.UIKit.UIActivityViewController
 import platform.UIKit.UIApplication
 import platform.UIKit.UIViewController
 import platform.UIKit.UIWindow
-import platform.UIKit.UIWindowScene
 import platform.UIKit.popoverPresentationController
 import ru.mesh.expressive.data.remote.GitHubUpdateManager
 
@@ -73,11 +72,8 @@ private class IosPlatformAppUpdater : PlatformAppUpdater {
 
     private fun findTopViewController(): UIViewController? {
         val app = UIApplication.sharedApplication
-        val window = app.connectedScenes
-            .mapNotNull { it as? UIWindowScene }
-            .flatMap { it.windows.mapNotNull { w -> w as? UIWindow } }
-            .firstOrNull { it.isKeyWindow() }
-            ?: app.keyWindow
+        val window = app.keyWindow
+            ?: app.windows.firstOrNull { (it as? UIWindow)?.isKeyWindow() == true } as? UIWindow
         var top = window?.rootViewController
         while (top?.presentedViewController != null) {
             top = top.presentedViewController

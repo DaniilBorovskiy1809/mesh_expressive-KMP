@@ -28,11 +28,6 @@
     <string>Камера нужна, чтобы сделать фото работы для прикрепления к уроку.</string>
     <key>NSPhotoLibraryUsageDescription</key>
     <string>Медиатека нужна, чтобы выбрать фото работы или аватар.</string>
-    <key>UIApplicationSceneManifest</key>
-    <dict>
-        <key>UIApplicationSupportsMultipleScenes</key>
-        <false/>
-    </dict>
     <key>UILaunchScreen</key>
     <dict/>
     <key>UISupportedInterfaceOrientations</key>

@@ -4,6 +4,7 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import platform.UIKit.UIApplication
+import platform.UIKit.UIDevice
 import platform.UIKit.UIScreen
 import platform.UIKit.UIUserInterfaceStyle
 import platform.UIKit.UIWindow
@@ -22,6 +23,9 @@ actual fun ApplyPlatformSystemBars(darkTheme: Boolean) {
     // system colour. The status bar follows the window style, so override it only when needed
     // (Unspecified when they match keeps following the system, so a system switch still works).
     SideEffect {
+        val majorVersion = UIDevice.currentDevice.systemVersion.substringBefore('.').toIntOrNull() ?: 0
+        if (majorVersion < 13) return@SideEffect
+
         val systemDark = UIScreen.mainScreen.traitCollection.userInterfaceStyle ==
             UIUserInterfaceStyle.UIUserInterfaceStyleDark
         val style = when {

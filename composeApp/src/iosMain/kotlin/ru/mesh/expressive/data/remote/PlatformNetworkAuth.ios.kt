@@ -3,7 +3,7 @@
 package ru.mesh.expressive.data.remote
 
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.darwin.Darwin
+import io.ktor.client.engine.darwin.DarwinLegacy
 import kotlinx.cinterop.addressOf
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.refTo
@@ -32,7 +32,7 @@ import kotlin.coroutines.resume
 import kotlin.random.Random
 
 actual fun createPlatformHttpClient(followRedirects: Boolean): HttpClient {
-    return HttpClient(Darwin) {
+    return HttpClient(DarwinLegacy) {
         this.followRedirects = followRedirects
         engine {
             configureRequest {

@@ -22,13 +22,13 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1,2"
         ENABLE_BITCODE: NO
-        CODE_SIGN_IDENTITY: ""
-        CODE_SIGNING_REQUIRED: NO
-        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGN_STYLE: Automatic
         OTHER_LDFLAGS:
           - "$(inherited)"
           - "-lc++"
     dependencies:
+      - sdk: PhotosUI.framework
+        weak: true
       - sdk: SwiftUI.framework
         weak: true
       - framework: ../composeApp/build/bin/iosArm64/releaseFramework/ComposeApp.framework

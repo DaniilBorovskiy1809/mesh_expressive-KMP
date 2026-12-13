@@ -27,6 +27,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.cookies.AcceptAllCookiesStorage
+import io.ktor.client.plugins.cookies.HttpCookies
 import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -86,7 +88,11 @@ private class QrHttpResponse(
  */
 private class QrLoginClient {
     private val cookies = LinkedHashMap<String, String>()
-    private val httpClient: HttpClient = createConfiguredHttpClient(followRedirects = false)
+    private val httpClient: HttpClient = createConfiguredHttpClient(followRedirects = false).config {
+        install(HttpCookies) {
+            storage = AcceptAllCookiesStorage()
+        }
+    }
 
     private fun enc(value: String): String = urlEncodeUtf8(value)
 
@@ -99,9 +105,6 @@ private class QrLoginClient {
         "scope" to QR_SCOPE,
         "redirect_uri" to QR_REDIRECT_URI
     ).joinToString("&") { "${enc(it.first)}=${enc(it.second)}" }
-
-    private fun cookieHeader(): String =
-        cookies.entries.joinToString("; ") { "${it.key}=${it.value}" }
 
     private fun storeCookies(response: HttpResponse) {
         val values = response.headers.getAll("Set-Cookie").orEmpty()
@@ -125,7 +128,6 @@ private class QrLoginClient {
             httpClient.post(url) {
                 header("User-Agent", QR_USER_AGENT)
                 header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                if (cookies.isNotEmpty()) header("Cookie", cookieHeader())
                 headers.forEach { (k, v) -> header(k, v) }
                 if (form != null) {
                     val encoded = form.entries.joinToString("&") { "${enc(it.key)}=${enc(it.value)}" }
@@ -137,7 +139,6 @@ private class QrLoginClient {
             httpClient.get(url) {
                 header("User-Agent", QR_USER_AGENT)
                 header("Accept-Language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7")
-                if (cookies.isNotEmpty()) header("Cookie", cookieHeader())
                 headers.forEach { (k, v) -> header(k, v) }
             }
         }
@@ -240,6 +241,11 @@ private class QrLoginClient {
                 "Referer" to pageUrl
             )
         )
+        if (response.status in 300..399) {
+            throw QrLoginException(
+                "QR-сессия перенаправлена сервером (HTTP ${response.status}). Начните вход заново."
+            )
+        }
         return parseJsonObject(response.body)
     }
 
